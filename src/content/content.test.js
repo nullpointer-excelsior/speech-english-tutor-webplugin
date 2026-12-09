@@ -72,6 +72,24 @@ describe("Content Script", () => {
     expect(popup.style.top).toBe("12px");
   });
 
+  it("renders the translation as markdown", async () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+
+    onMessageListener({ type: "UI_SHOW_TRANSLATION", text: "Hello" }, {}, vi.fn());
+
+    const translateCall = chrome.runtime.sendMessage.mock.calls.find(
+      ([payload]) => payload?.type === "TRANSLATE"
+    );
+    translateCall[1]({
+      translation: "## Hola\n\nEsto es **importante** y `código`.",
+    });
+
+    const body = document.getElementById("tts-translation-body");
+    expect(body.querySelector("h2").textContent).toBe("Hola");
+    expect(body.querySelector("strong").textContent).toBe("importante");
+    expect(body.querySelector("code").textContent).toBe("código");
+  });
+
   it("closes the popup when close button is clicked", () => {
     const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
     onMessageListener({ type: "UI_SHOW_TRANSLATION", text: "Hello" }, {}, vi.fn());
@@ -162,6 +180,60 @@ describe("Content Script", () => {
 
     expect(sendResponse).toHaveBeenCalledWith({ received: true });
     expect(document.getElementById("tts-translation-popup")).toBeNull();
+  });
+
+  it("sends selection markdown to translation and plain text to TTS", () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+
+    const source = document.createElement("div");
+    source.innerHTML = "<h2>Features</h2><ul><li><strong>Natural</strong> scheduling</li></ul>";
+    document.body.appendChild(source);
+
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      toString: () => "Features Natural scheduling",
+      rangeCount: 1,
+      getRangeAt: () => range,
+    });
+
+    onMessageListener({ type: "UI_SPEAK_SELECTION" }, {}, vi.fn());
+
+    const translateCall = chrome.runtime.sendMessage.mock.calls.find(
+      ([payload]) => payload?.type === "TRANSLATE"
+    );
+    expect(translateCall[0].text).toContain("## Features");
+    expect(translateCall[0].text).toContain("**Natural**");
+
+    const speakCall = chrome.runtime.sendMessage.mock.calls.find(
+      ([payload]) => payload?.type === "TTS_SPEAK"
+    );
+    expect(speakCall[0].text).toBe("Features\nNatural scheduling");
+  });
+
+  it("strips heading permalink anchors from the selection", () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+
+    const source = document.createElement("div");
+    source.innerHTML = '<h2>Instalar <a href="#install">🔗</a></h2><p>Usa el comando.</p>';
+    document.body.appendChild(source);
+
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      toString: () => "Instalar 🔗 Usa el comando.",
+      rangeCount: 1,
+      getRangeAt: () => range,
+    });
+
+    onMessageListener({ type: "UI_SPEAK_SELECTION" }, {}, vi.fn());
+
+    const translateCall = chrome.runtime.sendMessage.mock.calls.find(
+      ([payload]) => payload?.type === "TRANSLATE"
+    );
+    expect(translateCall[0].text).not.toContain("#install");
+    expect(translateCall[0].text).not.toContain("🔗");
+    expect(translateCall[0].text).toContain("## Instalar");
   });
 
   it("pauses playback when UI_TOGGLE_PLAYBACK is received while playing", () => {

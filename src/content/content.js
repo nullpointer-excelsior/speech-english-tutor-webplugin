@@ -1,4 +1,6 @@
+import TurndownService from "turndown";
 import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
+import { renderMarkdown, markdownToSpeechText } from "./markdown";
 
 // Content script: injects translation popup into the page
 (function () {
@@ -12,6 +14,12 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
   let uiState = UI_STATES.IDLE;
   let currentTimeSeconds = 0;
   let durationSeconds = 0;
+
+  const turndownService = new TurndownService({
+    headingStyle: "atx",
+    codeBlockStyle: "fenced",
+    bulletListMarker: "-",
+  });
 
   function createPopup() {
     const el = document.createElement("div");
@@ -130,9 +138,11 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
   }
 
   function setPopupContent(text) {
-    if (popup) {
-      popup.querySelector("#tts-translation-body").textContent = text;
-    }
+    if (!popup) return;
+
+    const body = popup.querySelector("#tts-translation-body");
+    body.textContent = "";
+    body.appendChild(renderMarkdown(text));
   }
 
   function formatTime(seconds) {
@@ -264,7 +274,7 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
   function showTranslation(text) {
     showPopupTopRight();
     setPopupContent("Translating…");
-    setSourceTextForPlayback(text);
+    setSourceTextForPlayback(markdownToSpeechText(text));
     setState(UI_STATES.READY);
     playSourceText();
 
@@ -284,8 +294,41 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
     );
   }
 
-  function getSelectedText() {
-    return (window.getSelection()?.toString() || "").trim();
+  /**
+   * Captures the current selection as Markdown, preserving headings, lists,
+   * emphasis and code from the page HTML. Falls back to plain text when the
+   * selection has no DOM ranges (e.g. inside inputs).
+   *
+   * @returns {string} Markdown of the selection, or "" when nothing is selected.
+   */
+  function getSelectedMarkdown() {
+    const selection = window.getSelection();
+    const plainText = (selection?.toString() || "").trim();
+
+    if (!plainText) return "";
+    if (!selection.rangeCount) return plainText;
+
+    const container = document.createElement("div");
+
+    for (let i = 0; i < selection.rangeCount; i++) {
+      container.appendChild(selection.getRangeAt(i).cloneContents());
+    }
+
+    // Drop navigation artifacts: internal anchors (heading permalinks, TOC)
+    // and links without visible text, which would render as "[](#...)".
+    for (const anchor of container.querySelectorAll("a")) {
+      const href = anchor.getAttribute("href") || "";
+      if (href.startsWith("#") || !anchor.textContent.trim()) {
+        anchor.remove();
+      }
+    }
+
+    try {
+      return turndownService.turndown(container).trim() || plainText;
+    } catch (error) {
+      console.error("Selection to Markdown failed, using plain text:", error);
+      return plainText;
+    }
   }
 
   // Single listener routing all messages from the background script
@@ -312,7 +355,7 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
     }
 
     if (message.type === MESSAGES.UI_SPEAK_SELECTION) {
-      const selectedText = getSelectedText();
+      const selectedText = getSelectedMarkdown();
       if (selectedText) {
         showTranslation(selectedText);
       }

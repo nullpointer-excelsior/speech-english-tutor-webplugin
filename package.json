@@ -19,6 +19,7 @@
     "vitest": "^4.1.7"
   },
   "dependencies": {
-    "openai": "^6.38.0"
+    "openai": "^6.38.0",
+    "turndown": "^7.2.5"
   }
 }

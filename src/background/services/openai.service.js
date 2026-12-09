@@ -50,7 +50,7 @@ export async function translateText(text) {
       {
         role: "system",
         content:
-          "You are a translator. Translate the given text to Spanish. Reply with only the translation, no explanations.",
+          "You are a translator. Translate the given text to Spanish, preserving the original Markdown formatting (headings, lists, bold, code blocks and links). Reply with only the translation, no explanations.",
       },
       { role: "user", content: text },
     ],
