@@ -6,6 +6,7 @@ import { TTS_SETTINGS } from "../shared/constants";
 let onInstalledListener;
 let onClickedListener;
 let onMessageListener;
+let onCommandListener;
 
 describe("Background Service Worker", () => {
   beforeEach(async () => {
@@ -17,6 +18,7 @@ describe("Background Service Worker", () => {
     onInstalledListener = chrome.runtime.onInstalled.addListener.mock.calls[0]?.[0];
     onClickedListener = chrome.contextMenus.onClicked.addListener.mock.calls[0]?.[0];
     onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0]?.[0];
+    onCommandListener = chrome.commands.onCommand.addListener.mock.calls[0]?.[0];
   });
 
   it("registers context menus on install", () => {
@@ -116,6 +118,34 @@ describe("Background Service Worker", () => {
     expect(chrome.tabs.sendMessage).toHaveBeenNthCalledWith(1, 123, expect.objectContaining({
       type: "UI_SHOW_LOADING",
     }), expect.any(Function));
+  });
+
+  it("speaks the selection when read-selected-text command fires", async () => {
+    expect(onCommandListener).toBeDefined();
+
+    await onCommandListener("read-selected-text");
+
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(123, expect.objectContaining({
+      type: "UI_SPEAK_SELECTION",
+    }), expect.any(Function));
+  });
+
+  it("toggles playback when toggle-audio-playback command fires", async () => {
+    expect(onCommandListener).toBeDefined();
+
+    await onCommandListener("toggle-audio-playback");
+
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(123, expect.objectContaining({
+      type: "UI_TOGGLE_PLAYBACK",
+    }), expect.any(Function));
+  });
+
+  it("ignores commands when there is no active tab", async () => {
+    chrome.tabs.query.mockResolvedValueOnce([]);
+
+    await onCommandListener("read-selected-text");
+
+    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
   });
 
   it("forwards AUDIO_PROGRESS as UI_AUDIO_PROGRESS", () => {

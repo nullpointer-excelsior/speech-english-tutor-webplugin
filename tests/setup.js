@@ -13,7 +13,11 @@ const chromeMock = {
     create: vi.fn(),
     onClicked: { addListener: vi.fn() },
   },
+  commands: {
+    onCommand: { addListener: vi.fn() },
+  },
   tabs: {
+    query: vi.fn().mockResolvedValue([{ id: 123 }]),
     sendMessage: vi.fn((tabId, message, callback) => {
       if (callback) callback();
     }),

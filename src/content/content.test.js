@@ -135,6 +135,49 @@ describe("Content Script", () => {
     );
   });
 
+  it("speaks the selected text when UI_SPEAK_SELECTION is received", () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+    const sendResponse = vi.fn();
+    vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "  Selected text  " });
+
+    onMessageListener({ type: "UI_SPEAK_SELECTION" }, {}, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith({ received: true });
+    expect(document.getElementById("tts-translation-popup").style.display).toBe("block");
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "TTS_SPEAK", text: "Selected text" }),
+    );
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "TRANSLATE", text: "Selected text" }),
+      expect.any(Function),
+    );
+  });
+
+  it("ignores UI_SPEAK_SELECTION when there is no selection", () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+    const sendResponse = vi.fn();
+    vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "   " });
+
+    onMessageListener({ type: "UI_SPEAK_SELECTION" }, {}, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith({ received: true });
+    expect(document.getElementById("tts-translation-popup")).toBeNull();
+  });
+
+  it("pauses playback when UI_TOGGLE_PLAYBACK is received while playing", () => {
+    const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+    const sendResponse = vi.fn();
+
+    onMessageListener({ type: "UI_SHOW_TRANSLATION", text: "Hello" }, {}, vi.fn());
+    onMessageListener({ type: "UI_TOGGLE_PLAYBACK" }, {}, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith({ received: true });
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: "TTS_PAUSE" });
+
+    const playButton = document.getElementById("tts-popup-play");
+    expect(playButton.textContent).toBe("Play");
+  });
+
   it("transitions to READY when playback ends", () => {
     const onMessageListener = chrome.runtime.onMessage.addListener.mock.calls[0][0];
 

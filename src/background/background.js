@@ -1,5 +1,5 @@
 // Background service worker: handles TTS and translation requests
-import { TTS_SETTINGS, MESSAGES } from "../shared/constants";
+import { TTS_SETTINGS, MESSAGES, COMMANDS } from "../shared/constants";
 import { extractTextFromImage, getOpenAiTtsAudioBase64, translateText } from "./services/openai.service";
 
 // Create context menu on install
@@ -39,6 +39,24 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       console.error("Image analysis failed:", error);
       sendTranslationPopup(tab.id, "Could not analyze image. Please try another one.");
     }
+  }
+});
+
+// Keyboard shortcuts: reuse the same flows as the context menus
+chrome.commands.onCommand.addListener(async (command) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) {
+    return;
+  }
+
+  if (command === COMMANDS.READ_SELECTED_TEXT) {
+    await trySendMessageWithContentScript(tab.id, {
+      type: MESSAGES.UI_SPEAK_SELECTION,
+    });
+  } else if (command === COMMANDS.TOGGLE_PLAYBACK) {
+    await trySendMessageWithContentScript(tab.id, {
+      type: MESSAGES.UI_TOGGLE_PLAYBACK,
+    });
   }
 });
 

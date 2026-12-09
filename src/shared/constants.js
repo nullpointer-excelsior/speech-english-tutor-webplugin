@@ -22,6 +22,11 @@ export const UI_STATES = {
 
 export const POPUP_PADDING = 12;
 
+export const COMMANDS = {
+  READ_SELECTED_TEXT: "read-selected-text",
+  TOGGLE_PLAYBACK: "toggle-audio-playback",
+};
+
 export const MESSAGES = {
   // UI -> Background
   TTS_SPEAK: "TTS_SPEAK",
@@ -34,6 +39,8 @@ export const MESSAGES = {
   // Background -> UI
   UI_SHOW_LOADING: "UI_SHOW_LOADING",
   UI_SHOW_TRANSLATION: "UI_SHOW_TRANSLATION",
+  UI_SPEAK_SELECTION: "UI_SPEAK_SELECTION",
+  UI_TOGGLE_PLAYBACK: "UI_TOGGLE_PLAYBACK",
   UI_AUDIO_PROGRESS: "UI_AUDIO_PROGRESS",
   UI_AUDIO_ENDED: "UI_AUDIO_ENDED",
 

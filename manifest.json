@@ -21,5 +21,21 @@
       "matches": ["<all_urls>"],
       "js": ["src/content/content.js"]
     }
-  ]
+  ],
+  "commands": {
+    "read-selected-text": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Speak and translate the selected text"
+    },
+    "toggle-audio-playback": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+P",
+        "mac": "Command+Shift+P"
+      },
+      "description": "Play or pause the current audio"
+    }
+  }
 }

@@ -261,6 +261,33 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
     });
   }
 
+  function showTranslation(text) {
+    showPopupTopRight();
+    setPopupContent("Translating…");
+    setSourceTextForPlayback(text);
+    setState(UI_STATES.READY);
+    playSourceText();
+
+    chrome.runtime.sendMessage(
+      { type: MESSAGES.TRANSLATE, text },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          setPopupContent("Error: " + chrome.runtime.lastError.message);
+          return;
+        }
+        if (response.error) {
+          setPopupContent("Error: " + response.error);
+        } else {
+          setPopupContent(response.translation);
+        }
+      }
+    );
+  }
+
+  function getSelectedText() {
+    return (window.getSelection()?.toString() || "").trim();
+  }
+
   // Single listener routing all messages from the background script
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === "PING") {
@@ -278,27 +305,24 @@ import { UI_STATES, POPUP_PADDING, MESSAGES } from "../shared/constants";
     }
 
     if (message.type === MESSAGES.UI_SHOW_TRANSLATION) {
-      showPopupTopRight();
-      setPopupContent("Translating…");
-      setSourceTextForPlayback(message.text);
-      setState(UI_STATES.READY);
-      playSourceText();
+      showTranslation(message.text);
 
-      chrome.runtime.sendMessage(
-        { type: MESSAGES.TRANSLATE, text: message.text },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            setPopupContent("Error: " + chrome.runtime.lastError.message);
-            return;
-          }
-          if (response.error) {
-            setPopupContent("Error: " + response.error);
-          } else {
-            setPopupContent(response.translation);
-          }
-        }
-      );
+      sendResponse({ received: true });
+      return true;
+    }
 
+    if (message.type === MESSAGES.UI_SPEAK_SELECTION) {
+      const selectedText = getSelectedText();
+      if (selectedText) {
+        showTranslation(selectedText);
+      }
+
+      sendResponse({ received: true });
+      return true;
+    }
+
+    if (message.type === MESSAGES.UI_TOGGLE_PLAYBACK) {
+      togglePlayback();
       sendResponse({ received: true });
       return true;
     }
